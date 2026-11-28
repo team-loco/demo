@@ -13,3 +13,12 @@ nodes:
       - containerPort: 30081
         hostPort: 8080
         listenAddress: 127.0.0.1
+      - containerPort: 30500
+        hostPort: 15000
+        listenAddress: 127.0.0.1
+      - containerPort: 30556
+        hostPort: 15556
+        listenAddress: 127.0.0.1
+      - containerPort: 30900
+        hostPort: 19000
+        listenAddress: 127.0.0.1
