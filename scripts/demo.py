@@ -886,7 +886,12 @@ def get_resource(resource_id):
 
 
 def check_health_semantics(name, resource_id):
-    reported = get_resource(resource_id).get("spec", {}).get("service", {}).get("healthCheck")
+    environment_id = identity()["environmentId"]
+    environment = next((item for item in get_resource(resource_id).get("environments", [])
+                        if item["environmentId"] == environment_id), None)
+    if environment is None:
+        raise RuntimeError(f"{name} has no configuration in environment {environment_id}")
+    reported = environment["spec"]["service"].get("healthCheck")
     if "health" not in SERVICES[name] and reported:
         raise RuntimeError(f"{name} omits health but GetResource reports an HTTP health check: {json.dumps(reported)}")
 
