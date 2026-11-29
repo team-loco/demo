@@ -886,7 +886,12 @@ def get_resource(resource_id):
 
 
 def check_health_semantics(name, resource_id):
-    reported = get_resource(resource_id).get("spec", {}).get("service", {}).get("healthCheck")
+    environment_id = identity()["environmentId"]
+    environment = next((item for item in get_resource(resource_id).get("environments", [])
+                        if item["environmentId"] == environment_id), None)
+    if environment is None:
+        raise RuntimeError(f"{name} has no configuration in environment {environment_id}")
+    reported = environment["spec"]["service"].get("healthCheck")
     if "health" not in SERVICES[name] and reported:
         raise RuntimeError(f"{name} omits health but GetResource reports an HTTP health check: {json.dumps(reported)}")
 
@@ -1039,7 +1044,7 @@ def check_logs():
     def observed():
         response = observability_rpc("QueryLogs", {
             "workspaceId": workspace_id(), "environmentId": identity()["environmentId"],
-            "resourceIds": [frontend], **time_range(), "limit": 20, "order": "LOG_ORDER_NEWEST_FIRST"})
+            "resourceIds": [frontend], **time_range(), "pageSize": 20, "order": "LOG_ORDER_NEWEST_FIRST"})
         entries = response.get("entries", [])
         if not entries:
             return False

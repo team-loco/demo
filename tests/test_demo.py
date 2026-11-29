@@ -161,6 +161,27 @@ class InstallationTests(unittest.TestCase):
             self.assertFalse(demo.discover_app_namespace())
         self.assertNotIn("namespace", demo.identity())
 
+    def test_health_semantics_checks_the_deployed_environments_configuration(self):
+        health = {"path": "/unexpected"}
+        production = {"environmentId": "production", "spec": {"service": {}}}
+        staging = {"environmentId": "staging", "spec": {"service": {"healthCheck": health}}}
+        cases = [
+            ([staging, production], None),
+            ([production, staging], None),
+            ([{**production, "spec": {"service": {"healthCheck": health}}}], "omits health"),
+            ([staging], "no configuration in environment production"),
+            ([], "no configuration in environment production"),
+        ]
+        for environments, error in cases:
+            with self.subTest(environments=environments), \
+                    patch.object(demo, "identity", return_value={"environmentId": "production"}), \
+                    patch.object(demo, "get_resource", return_value={"environments": environments}):
+                if error:
+                    with self.assertRaisesRegex(RuntimeError, error):
+                        demo.check_health_semantics("cart", "cart-id")
+                else:
+                    demo.check_health_semantics("cart", "cart-id")
+
     def test_failed_deploy_preserves_original_failure(self):
         with patch.object(demo, "create_workspace"), patch.object(demo, "record", return_value=False), \
                 patch.object(demo, "record_resources") as resources, patch.object(demo, "run") as run:

@@ -37,11 +37,23 @@ builds:
     build:
       requests:
         cpu: 500m
+        memory: 512Mi
 registry:
   auth: token
 envoyProxy:
   replicas: 1
   autoscaling:
     enabled: false
-otel-col-deploy:
+workloadCollector:
   replicaCount: 1
+  resources:
+    requests:
+      memory: 128Mi
+nodeCollector:
+  resources:
+    requests:
+      memory: 128Mi
+clusterCollector:
+  resources:
+    requests:
+      memory: 128Mi
