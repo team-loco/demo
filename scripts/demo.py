@@ -1044,7 +1044,7 @@ def check_logs():
     def observed():
         response = observability_rpc("QueryLogs", {
             "workspaceId": workspace_id(), "environmentId": identity()["environmentId"],
-            "resourceIds": [frontend], **time_range(), "limit": 20, "order": "LOG_ORDER_NEWEST_FIRST"})
+            "resourceIds": [frontend], **time_range(), "pageSize": 20, "order": "LOG_ORDER_NEWEST_FIRST"})
         entries = response.get("entries", [])
         if not entries:
             return False
