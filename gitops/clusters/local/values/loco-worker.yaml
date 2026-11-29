@@ -37,6 +37,7 @@ builds:
     build:
       requests:
         cpu: 500m
+        memory: 512Mi
 registry:
   auth: token
 envoyProxy:
@@ -45,3 +46,14 @@ envoyProxy:
     enabled: false
 workloadCollector:
   replicaCount: 1
+  resources:
+    requests:
+      memory: 128Mi
+nodeCollector:
+  resources:
+    requests:
+      memory: 128Mi
+clusterCollector:
+  resources:
+    requests:
+      memory: 128Mi

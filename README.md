@@ -19,7 +19,7 @@ Astronomy Shop is a microservices application where users browse products, add i
 
 The runner sets `LOCO_TARGET_PLATFORM` in the generated control-plane values to match the kind nodes (`linux/arm64` on Apple Silicon, `linux/amd64` on x86). The tracked values remain portable between hosts.
 
-Local values use one replica per platform service, with fixed gateway and ingest replica counts. Builds reserve 500m CPU. This leaves scheduling room for the shop and its build on the two-node kind cluster.
+Local values use one replica per platform service, with fixed gateway and ingest replica counts. Builds reserve 500m CPU and 512Mi memory; collectors reserve 128Mi each. ClickHouse reserves 1Gi memory with a 2Gi limit. These settings leave scheduling room for the shop and its build on the single-node kind cluster.
 
 The control-plane chart creates the shared self-signed ClusterIssuer; the worker references it. `api.systemAdmins` lists `demo@example.test`, so its first sign-in becomes a system admin. The runner approves the device code through the API's `ApproveDeviceLogin` with an ID token from Dex's password grant.
 
@@ -50,6 +50,8 @@ mise run e2e -- --keep
 ```
 
 This leaves the demo running. Use `mise run down` when you are finished. It removes the demo cluster, dependencies and their data, even when another checkout started them. To use a local core checkout, replace setup with `mise run setup -- --loco /path/to/core`.
+
+The current configuration targets Core main's collector names and environment-scoped resource settings. The pinned release predates those changes; select a Core checkout until a matching release is pinned. Setup still defaults to the pinned release.
 
 | Task | What it does |
 | --- | --- |

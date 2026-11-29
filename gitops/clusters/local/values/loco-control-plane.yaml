@@ -49,6 +49,21 @@ postgres:
   instances: 1
   storage:
     size: 2Gi
+clickhouse:
+  clickhouse:
+    resources:
+      requests:
+        memory: 1Gi
+      limits:
+        memory: 2Gi
+nodeCollector:
+  resources:
+    requests:
+      memory: 128Mi
+clusterCollector:
+  resources:
+    requests:
+      memory: 128Mi
 registry:
   enabled: true
   hostname: registry.loco-demo.localhost
