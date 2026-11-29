@@ -93,7 +93,7 @@ services:
       OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE: cumulative
       VERSION: 3.0.0
       OTEL_TRACES_SAMPLER: always_on
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-col-deploy.loco-obs.svc.cluster.local:4317
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://workload-collector.loco-obs.svc.cluster.local:4317
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
     regions:
       local-1:
@@ -153,7 +153,7 @@ services:
       FLAGD_HOST: flagd
       FLAGD_PORT: '8013'
       FRONTEND_ADDR: frontend:8080
-      OTEL_COLLECTOR_HOST: otel-col-deploy.loco-obs.svc.cluster.local
+      OTEL_COLLECTOR_HOST: workload-collector.loco-obs.svc.cluster.local
       OTEL_EXPORTER_OTLP_METRICS_DEFAULT_HISTOGRAM_AGGREGATION: explicit_bucket_histogram
       OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE: cumulative
       PORT: '8080'
@@ -163,7 +163,7 @@ services:
       SHIPPING_ADDR: http://shipping:50050
       WEB_OTEL_SERVICE_NAME: frontend-web
       OTEL_TRACES_SAMPLER: always_on
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-col-deploy.loco-obs.svc.cluster.local:4317
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://workload-collector.loco-obs.svc.cluster.local:4317
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
     regions:
       local-1:
@@ -205,7 +205,7 @@ services:
       LOCUST_WEB_PORT: '8089'
       OPAMP_SERVER_HOST: opamp-server
       OPAMP_SERVER_UI_PORT: '4321'
-      OTEL_COLLECTOR_HOST: otel-col-deploy.loco-obs.svc.cluster.local
+      OTEL_COLLECTOR_HOST: workload-collector.loco-obs.svc.cluster.local
       OTEL_COLLECTOR_PORT_GRPC: '4317'
       OTEL_COLLECTOR_PORT_HTTP: '4318'
       OTEL_SERVICE_NAMESPACE: opentelemetry-demo
@@ -232,7 +232,7 @@ services:
     port: 8081
     env:
       IMAGE_PROVIDER_PORT: '8081'
-      OTEL_COLLECTOR_HOST: otel-col-deploy.loco-obs.svc.cluster.local
+      OTEL_COLLECTOR_HOST: workload-collector.loco-obs.svc.cluster.local
       OTEL_COLLECTOR_PORT_GRPC: '4317'
       OTEL_TRACES_SAMPLER: always_on
       OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE: cumulative
@@ -270,7 +270,7 @@ services:
       OTEL_PYTHON_SDK_INTERNAL_METRICS_ENABLED: 'true'
       PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION: python
       OTEL_TRACES_SAMPLER: always_on
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-col-deploy.loco-obs.svc.cluster.local:4317
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://workload-collector.loco-obs.svc.cluster.local:4317
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
     regions:
       local-1:
@@ -296,7 +296,7 @@ services:
       OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE: cumulative
       PAYMENT_PORT: '50051'
       OTEL_TRACES_SAMPLER: always_on
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-col-deploy.loco-obs.svc.cluster.local:4317
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://workload-collector.loco-obs.svc.cluster.local:4317
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
     regions:
       local-1:
@@ -320,7 +320,7 @@ services:
       OTEL_SEMCONV_STABILITY_OPT_IN: database
       PRODUCT_CATALOG_PORT: '3550'
       OTEL_TRACES_SAMPLER: always_on
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-col-deploy.loco-obs.svc.cluster.local:4317
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://workload-collector.loco-obs.svc.cluster.local:4317
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
     regions:
       local-1:
@@ -362,7 +362,7 @@ services:
       PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION: python
       RECOMMENDATION_PORT: '9001'
       OTEL_TRACES_SAMPLER: always_on
-      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-col-deploy.loco-obs.svc.cluster.local:4317
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://workload-collector.loco-obs.svc.cluster.local:4317
       OTEL_EXPORTER_OTLP_PROTOCOL: grpc
     regions:
       local-1:

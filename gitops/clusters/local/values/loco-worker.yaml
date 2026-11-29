@@ -43,5 +43,5 @@ envoyProxy:
   replicas: 1
   autoscaling:
     enabled: false
-otel-col-deploy:
+workloadCollector:
   replicaCount: 1
