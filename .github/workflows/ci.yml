@@ -46,6 +46,21 @@ jobs:
           mise run setup -- --loco "$PWD/.cache/loco"
           git -C .cache/loco rev-parse HEAD > artifacts/core-commit.txt
       - run: mise run e2e -- --keep
+      - name: Verify the constrained ClickHouse diagnostics
+        if: always() && matrix.loco == 'main'
+        run: |
+          pod=$(kubectl --kubeconfig .state/kubeconfig -n loco-system get pods -l clickhouse.altinity.com/chi=loco-clickhouse -o jsonpath='{.items[0].metadata.name}')
+          kubectl --kubeconfig .state/kubeconfig -n loco-system get pod "$pod" -o json | jq '[.spec.containers[] | select(.name == "clickhouse") | .resources]' > artifacts/clickhouse-resources.json
+          jq -e 'length == 1 and .[0].limits.memory == "2Gi"' artifacts/clickhouse-resources.json
+          kubectl --kubeconfig .state/kubeconfig -n loco-system exec "$pod" -c clickhouse -- clickhouse-client --query "
+            SELECT
+              (SELECT count() FROM system.tables WHERE database = 'system' AND name IN ('metric_log', 'asynchronous_metric_log')) = 0 AS metric_history_disabled,
+              (SELECT count() FROM system.metrics) > 0 AS live_metrics_available,
+              (SELECT count() FROM system.asynchronous_metrics) > 0 AS live_async_metrics_available
+            FORMAT JSONEachRow
+          " > artifacts/clickhouse-metric-logging.json
+          cat artifacts/clickhouse-metric-logging.json
+          jq -e '.metric_history_disabled == 1 and .live_metrics_available == 1 and .live_async_metrics_available == 1' artifacts/clickhouse-metric-logging.json
       - name: Verify S3 survives pod replacement
         run: |
           kubectl --kubeconfig .state/kubeconfig -n flux-system get bucket demo-config -o jsonpath='{.status.artifact.revision}' > artifacts/gitops-revision-before.txt

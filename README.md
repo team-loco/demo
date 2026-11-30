@@ -19,7 +19,7 @@ Astronomy Shop is a microservices application where users browse products, add i
 
 The runner sets `LOCO_TARGET_PLATFORM` in the generated control-plane values to match the kind nodes (`linux/arm64` on Apple Silicon, `linux/amd64` on x86). The tracked values remain portable between hosts.
 
-Local values use one replica per platform service, with fixed gateway and ingest replica counts. Builds reserve 500m CPU and 512Mi memory; collectors reserve 128Mi each. ClickHouse reserves 1Gi memory with a 2Gi limit. These settings leave scheduling room for the shop and its build on the single-node kind cluster.
+Local values use one replica per platform service, with fixed gateway and ingest replica counts. Builds reserve 500m CPU and 512Mi memory; collectors reserve 128Mi each. ClickHouse reserves 1Gi memory with a 2Gi limit. The demo disables its native `metric_log` and `asynchronous_metric_log` history tables to avoid their background merges; live system counters, query and part diagnostics, and Loco telemetry remain enabled. These settings leave scheduling room for the shop and its build on the single-node kind cluster.
 
 The control-plane chart creates the shared self-signed ClusterIssuer; the worker references it. `api.systemAdmins` lists `demo@example.test`, so its first sign-in becomes a system admin. The runner approves the device code through the API's `ApproveDeviceLogin` with an ID token from Dex's password grant.
 
