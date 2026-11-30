@@ -51,6 +51,13 @@ postgres:
     size: 2Gi
 clickhouse:
   clickhouse:
+    # Native metric history creates wide merge jobs that compete with the 2Gi telemetry budget.
+    configurationFiles:
+      config.d/zz-demo-metric-logs.xml: |
+        <clickhouse>
+          <metric_log remove="1"/>
+          <asynchronous_metric_log remove="1"/>
+        </clickhouse>
     resources:
       requests:
         memory: 1Gi
