@@ -47,7 +47,7 @@ jobs:
           git -C .cache/loco rev-parse HEAD > artifacts/core-commit.txt
       - run: mise run e2e -- --keep
       - name: Verify the constrained ClickHouse diagnostics
-        if: matrix.loco == 'main'
+        if: always() && matrix.loco == 'main'
         run: |
           pod=$(kubectl --kubeconfig .state/kubeconfig -n loco-system get pods -l clickhouse.altinity.com/chi=loco-clickhouse -o jsonpath='{.items[0].metadata.name}')
           kubectl --kubeconfig .state/kubeconfig -n loco-system get pod "$pod" -o json | jq '[.spec.containers[] | select(.name == "clickhouse") | .resources]' > artifacts/clickhouse-resources.json
