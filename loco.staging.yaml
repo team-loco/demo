@@ -103,6 +103,8 @@ services:
       OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE: cumulative
       VERSION: 3.0.0
       OTEL_TRACES_SAMPLER: always_on
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://workload-collector.loco-obs.svc.cluster.local:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
     regions:
       us-ca-1:
         cpu: 100m
@@ -177,6 +179,8 @@ services:
       SHIPPING_ADDR: http://shipping:50050
       WEB_OTEL_SERVICE_NAME: frontend-web
       OTEL_TRACES_SAMPLER: always_on
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://workload-collector.loco-obs.svc.cluster.local:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
     regions:
       us-ca-1:
         cpu: 256m
@@ -289,6 +293,8 @@ services:
       OTEL_PYTHON_SDK_INTERNAL_METRICS_ENABLED: 'true'
       PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION: python
       OTEL_TRACES_SAMPLER: always_on
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://workload-collector.loco-obs.svc.cluster.local:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
     regions:
       us-ca-1:
         cpu: 256m
@@ -315,6 +321,8 @@ services:
       OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE: cumulative
       PAYMENT_PORT: '50051'
       OTEL_TRACES_SAMPLER: always_on
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://workload-collector.loco-obs.svc.cluster.local:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
     regions:
       us-ca-1:
         cpu: 100m
@@ -385,6 +393,8 @@ services:
       PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION: python
       RECOMMENDATION_PORT: '9001'
       OTEL_TRACES_SAMPLER: always_on
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://workload-collector.loco-obs.svc.cluster.local:4317
+      OTEL_EXPORTER_OTLP_PROTOCOL: grpc
     regions:
       us-ca-1:
         cpu: 100m
