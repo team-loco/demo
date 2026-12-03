@@ -432,6 +432,8 @@ def configure_cluster_dns(hosts):
     cm["data"]["Corefile"] = cm["data"]["Corefile"].replace(
         "    kubernetes cluster.local", f"    hosts {{\n{entries}\n        fallthrough\n    }}\n    kubernetes cluster.local", 1)
     kube("apply", "-f", "-", input=json.dumps(cm))
+    kube("-n", "kube-system", "patch", "deployment/coredns", "--type=strategic",
+         "--patch-file", CONFIG / "coredns-resources.yaml")
     kube("-n", "kube-system", "rollout", "restart", "deployment/coredns")
     kube("-n", "kube-system", "rollout", "status", "deployment/coredns", "--timeout=120s")
 
@@ -518,7 +520,12 @@ def flux(*args, **kwargs):
     return run(["flux", "--kubeconfig", STATE / "kubeconfig", "--context", CONTEXT, *args], **kwargs)
 
 
-def tune_flux_dependency_retries():
+def configure_flux():
+    for name in ["helm-controller", "kustomize-controller", "notification-controller", "source-controller"]:
+        kube("-n", "flux-system", "patch", "deployment/" + name, "--type=strategic",
+             "--patch-file", CONFIG / "flux-resources.yaml")
+        kube("-n", "flux-system", "rollout", "status", "deployment/" + name, "--timeout=120s", timeout=130)
+
     deploy = ("-n", "flux-system", "deployment/kustomize-controller")
     controller = json.loads(kube("get", *deploy, "-o", "json"))
     containers = controller["spec"]["template"]["spec"]["containers"]
@@ -535,7 +542,7 @@ def tune_flux_dependency_retries():
 
 
 def publish_gitops(bundle, entry):
-    tune_flux_dependency_retries()
+    configure_flux()
     repo = STATE / "gitops"
     source = repo / "releases/control-plane.yaml"
     doc = next(yaml.safe_load_all(source.read_text()))

@@ -10,6 +10,10 @@ global:
     - loco-demo-apps.localhost
   exporter:
     endpoint: http://ingest.loco-demo.localhost
+  resources:
+    agent:
+      requests:
+        cpu: 10m
 env:
   CONTROL_PLANE_URL: http://api.loco-demo.localhost
   LOCO_REGISTRY_HOST: registry.loco-demo.localhost
@@ -24,19 +28,28 @@ metrics-server:
   args:
   - --kubelet-insecure-tls
   replicas: 1
+  resources:
+    requests:
+      cpu: 10m
 controller:
   image:
     pullPolicy: IfNotPresent
   replicas: 1
+  resources:
+    requests:
+      cpu: 25m
 builds:
   privateEgress: []
   insecureRegistry: true
   controller:
     replicas: 1
+    resources:
+      requests:
+        cpu: 10m
   resources:
     build:
       requests:
-        cpu: 500m
+        cpu: 250m
         memory: 512Mi
 registry:
   auth: token
@@ -44,16 +57,22 @@ envoyProxy:
   replicas: 1
   autoscaling:
     enabled: false
+  resources:
+    requests:
+      cpu: 25m
 workloadCollector:
   replicaCount: 1
   resources:
     requests:
       memory: 128Mi
+      cpu: 20m
 nodeCollector:
   resources:
     requests:
       memory: 128Mi
+      cpu: 20m
 clusterCollector:
   resources:
     requests:
       memory: 128Mi
+      cpu: 20m

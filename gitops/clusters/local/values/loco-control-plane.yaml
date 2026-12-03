@@ -2,6 +2,9 @@ controlPlaneHostname: api.loco-demo.localhost
 ui:
   hostname: console.loco-demo.localhost
   replicaCount: 1
+  resources:
+    requests:
+      cpu: 10m
 api:
   systemAdmins:
   - demo@example.test
@@ -17,6 +20,9 @@ api:
     LOCO_SOURCE_BUCKET: loco-sources
     LOCO_SOURCE_BUCKET_REGION: us-east-1
   replicaCount: 1
+  resources:
+    requests:
+      cpu: 25m
 certManager:
   enabled: false
   issuer:
@@ -31,6 +37,9 @@ obsProxy:
     replicaCount: 1
     autoscaling:
       enabled: false
+    resources:
+      requests:
+        cpu: 25m
 openbao:
   snapshots:
     enabled: true
@@ -41,6 +50,9 @@ openbao:
       existingSecret:
         name: loco-inputs
   replicas: 1
+  resources:
+    requests:
+      cpu: 10m
 platformTelemetry:
   enabled: true
   region: local-1
@@ -49,28 +61,45 @@ postgres:
   instances: 1
   storage:
     size: 2Gi
+  resources:
+    requests:
+      cpu: 25m
 clickhouse:
   clickhouse:
     resources:
       requests:
         memory: 1Gi
+        cpu: 100m
       limits:
         memory: 2Gi
 nodeCollector:
   resources:
     requests:
       memory: 128Mi
+      cpu: 20m
 clusterCollector:
   resources:
     requests:
       memory: 128Mi
+      cpu: 20m
 registry:
   enabled: true
   hostname: registry.loco-demo.localhost
   storage:
     volume:
       size: 5Gi
+  resources:
+    requests:
+      cpu: 10m
 gateway:
   replicaCount: 1
   autoscaling:
     enabled: false
+  resources:
+    requests:
+      cpu: 10m
+  tracing:
+    collector:
+      resources:
+        requests:
+          cpu: 10m

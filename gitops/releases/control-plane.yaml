@@ -9,6 +9,6 @@ spec:
     mediaType: application/vnd.oci.image.layer.v1.tar+gzip
     operation: copy
   ref:
-    digest: sha256:54375feb5d7933d4015fb30750e7de75bf51159c5a9084cd5da828a295b81d2a
+    digest: sha256:1f7dce1760f2b8802e69f7769a99723f1a5ce1e8ee37e64bfe872736613e6ac5
   url: oci://ghcr.io/team-loco/loco/platform
 ---
