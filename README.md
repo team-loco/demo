@@ -54,7 +54,7 @@ The storefront is <https://astronomy-shop.staging.onloco.app>. `/loadgen/` opens
 
 Loco builds product-catalog, PostgreSQL with the upstream seed SQL, and the feature flag UI with the upstream flags. The two flagd services poll that UI's private HTTP endpoint: `flagd` exposes gRPC on 8013 and `flagd-ofrep` exposes OFREP on 8016 for the load generator, because each Loco service exposes one application port. Services restart while their dependencies become ready. Loco injects the SDK telemetry endpoint; the upstream proxy, image provider and product catalog also use staging's `workload-collector.loco-obs` collector, with product catalog's configuration requiring gRPC.
 
-This is a disposable demo with public feature controls and fixture credentials. PostgreSQL, Kafka, Valkey and feature flag edits use temporary container storage and reset when their replicas are replaced. Kafka retains at most 16 MiB per partition for five minutes, with smaller internal logs, and PostgreSQL uses a 32 MiB WAL target to fit Loco's container disk cap. These settings are not a durable database or message broker deployment.
+This is a disposable demo with public feature controls and fixture credentials. PostgreSQL, Kafka, Valkey and feature flag edits use temporary container storage and reset when their replicas are replaced. Kafka targets 16 MiB retention per partition and five-minute retention, with smaller internal logs; cleanup runs asynchronously. PostgreSQL uses a 32 MiB WAL target to fit Loco's container disk cap. These settings are not a durable database or message broker deployment.
 
 ## Run locally
 
