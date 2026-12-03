@@ -387,9 +387,10 @@ def route_registry_to_nodes(address):
 
 
 def validate():
-    result = run([binary("loco"), "infra", "validate", LOCO_FILE], check=False)
-    if result.returncode:
-        raise RuntimeError(result.stdout)
+    for path in [LOCO_FILE, ROOT / "loco.staging.yaml"]:
+        result = run([binary("loco"), "infra", "validate", path], check=False)
+        if result.returncode:
+            raise RuntimeError(result.stdout)
     rendered = run(["helm", "template", "astronomy", CACHE / "charts" / "opentelemetry-demo",
                     "--namespace", "demo-chart-validation", "-f", CONFIG / "demo-infrastructure.yaml"])
     assert_infrastructure_only([d for d in yaml.safe_load_all(rendered) if d])
@@ -399,7 +400,7 @@ def validate():
     run(["kubectl", "kustomize", GITOPS / "clusters/local/config"])
     for path in ["dependencies", "platform-artifacts"]:
         run(["kubectl", "kustomize", CONFIG / path])
-    print("Validated loco.yaml, the infrastructure-only chart and gitops/clusters/local", flush=True)
+    print("Validated loco.yaml and loco.staging.yaml, the infrastructure-only chart and gitops/clusters/local", flush=True)
 
 
 def assert_infrastructure_only(docs):

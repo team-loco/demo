@@ -37,6 +37,25 @@ The S3 credentials are demo fixtures. The runner supplies them to the API, OpenB
 
 On the host, `*.localhost` resolves to `127.0.0.1`, where kind publishes the API, Dex and S3 ports. Inside the cluster, CoreDNS resolves those names to Kubernetes Services. The kind nodes also resolve the API and registry names for authenticated image pulls. The API, dashboard, registry and OTLP ingest share the control-plane Gateway.
 
+## Deploy to staging
+
+[`loco.staging.yaml`](loco.staging.yaml) runs the shop on the existing staging installation in `us-ca-1`, including PostgreSQL, Kafka, Valkey, flagd and the feature flag UI. It needs the repository checkout and the `loco` CLI, with no Kubernetes credentials, Helm installation or cluster setup:
+
+```sh
+loco login --host https://api.staging.loco.build --web-host https://staging.loco.build
+loco workspace create astronomy-shop --host https://api.staging.loco.build
+loco infra plan loco.staging.yaml --workspace astronomy-shop --env production --host https://api.staging.loco.build
+loco deploy --file loco.staging.yaml --workspace astronomy-shop --env production --host https://api.staging.loco.build --yes --wait
+```
+
+Create the workspace in the organization you want to use, or pass `--org` to the commands. Skip workspace creation when it already exists. `production` is the new workspace's default application environment within the staging installation; it does not target the production installation. To use another environment, create it in workspace settings and change `--env`.
+
+The storefront is <https://astronomy-shop.staging.onloco.app>. `/loadgen/` opens the traffic generator and `/feature/` opens the feature flag UI. The hostname must be unused in other workspaces; change `frontend-proxy.domains` if it is already assigned. Other services have private endpoints. The optional upstream Grafana, Jaeger, chatbot and documentation apps are not deployed.
+
+Loco builds product-catalog, PostgreSQL with the upstream seed SQL, and the feature flag UI with the upstream flags. The two flagd services poll that UI's private HTTP endpoint: `flagd` exposes gRPC on 8013 and `flagd-ofrep` exposes OFREP on 8016 for the load generator, because each Loco service exposes one application port. Services restart while their dependencies become ready. Loco injects the SDK telemetry endpoint; the upstream proxy, image provider and product catalog also use staging's `workload-collector.loco-obs` collector, with product catalog's configuration requiring gRPC.
+
+This is a disposable demo with public feature controls and fixture credentials. PostgreSQL, Kafka, Valkey and feature flag edits use temporary container storage and reset when their replicas are replaced. Kafka retains at most 16 MiB per partition for five minutes, with smaller internal logs, and PostgreSQL uses a 32 MiB WAL target to fit Loco's container disk cap. These settings are not a durable database or message broker deployment.
+
 ## Run locally
 
 Install [mise](https://mise.jdx.dev/) and start Docker. Ports 80, 8080, 15000, 15556 and 19000 on `127.0.0.1` must be free. Then run:
