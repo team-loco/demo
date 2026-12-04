@@ -42,7 +42,7 @@ class InstallationTests(unittest.TestCase):
             with self.subTest(registry=registry):
                 shutil.copytree(demo.GITOPS, repo, dirs_exist_ok=True)
                 previous_uploads = dict(uploads)
-                with patch.object(demo, "configure_flux"), \
+                with patch.object(demo, "tune_flux_dependency_retries"), \
                         patch.object(demo, "storage_client") as storage, \
                         patch.object(demo, "flux", side_effect=flux), patch.object(demo, "kube"):
                     storage.return_value.put_object.side_effect = upload
@@ -63,7 +63,7 @@ class InstallationTests(unittest.TestCase):
                 self.assertIn(config["path"].removeprefix("./") + "/openbao-seal.yaml", uploads)
                 self.assertIn({"name": "loco-postgres-operator"}, config["dependsOn"])
 
-        with patch.object(demo, "configure_flux"), \
+        with patch.object(demo, "tune_flux_dependency_retries"), \
                 patch.object(demo, "storage_client") as storage, patch.object(demo, "flux") as publish:
             storage.return_value.put_object.side_effect = RuntimeError("upload interrupted")
             with self.assertRaisesRegex(RuntimeError, "upload interrupted"):

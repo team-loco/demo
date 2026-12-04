@@ -432,8 +432,6 @@ def configure_cluster_dns(hosts):
     cm["data"]["Corefile"] = cm["data"]["Corefile"].replace(
         "    kubernetes cluster.local", f"    hosts {{\n{entries}\n        fallthrough\n    }}\n    kubernetes cluster.local", 1)
     kube("apply", "-f", "-", input=json.dumps(cm))
-    kube("-n", "kube-system", "patch", "deployment/coredns", "--type=strategic",
-         "--patch-file", CONFIG / "coredns-resources.yaml")
     kube("-n", "kube-system", "rollout", "restart", "deployment/coredns")
     kube("-n", "kube-system", "rollout", "status", "deployment/coredns", "--timeout=120s")
 
@@ -520,12 +518,7 @@ def flux(*args, **kwargs):
     return run(["flux", "--kubeconfig", STATE / "kubeconfig", "--context", CONTEXT, *args], **kwargs)
 
 
-def configure_flux():
-    for name in ["helm-controller", "kustomize-controller", "notification-controller", "source-controller"]:
-        kube("-n", "flux-system", "patch", "deployment/" + name, "--type=strategic",
-             "--patch-file", CONFIG / "flux-resources.yaml")
-        kube("-n", "flux-system", "rollout", "status", "deployment/" + name, "--timeout=120s", timeout=130)
-
+def tune_flux_dependency_retries():
     deploy = ("-n", "flux-system", "deployment/kustomize-controller")
     controller = json.loads(kube("get", *deploy, "-o", "json"))
     containers = controller["spec"]["template"]["spec"]["containers"]
@@ -542,7 +535,7 @@ def configure_flux():
 
 
 def publish_gitops(bundle, entry):
-    configure_flux()
+    tune_flux_dependency_retries()
     repo = STATE / "gitops"
     source = repo / "releases/control-plane.yaml"
     doc = next(yaml.safe_load_all(source.read_text()))
@@ -1298,7 +1291,7 @@ Observed failure:
 
 Expected: Flux installs Loco, all 16 apps deploy through Loco, checkout succeeds, and its trace, metrics and logs are queryable through the API.
 
-Local evidence is in `artifacts/evidence.md` and the per-step logs. CI retains these artifacts. This report identifies the failing check; its cause may be a harness defect and needs triage before changing Loco.
+Local evidence is in `artifacts/evidence.md` and the per-step logs. This report identifies the failing check; its cause may be a harness defect and needs triage before changing Loco.
 """)
         print(run(["gh", "issue", "create", "-R", "team-loco/loco", "--title", marker, "--body-file", body,
                    "--label", "tooling", "--label", "bug"]))

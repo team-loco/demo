@@ -19,7 +19,7 @@ Astronomy Shop is a microservices application where users browse products, add i
 
 The runner sets `LOCO_TARGET_PLATFORM` in the generated control-plane values to match the kind nodes (`linux/arm64` on Apple Silicon, `linux/amd64` on x86). The tracked values remain portable between hosts.
 
-Local values use one replica per platform service, with fixed gateway and ingest replica counts. Builds reserve 250m CPU and 512Mi memory. Collectors reserve 20m CPU and 128Mi each; ClickHouse reserves 100m CPU and 1Gi memory with a 2Gi memory limit. Flux and CoreDNS reserve 25m CPU per container. These are scheduling requests; CPU limits still allow the services to burst during startup. These settings leave scheduling room for the shop and its build on the single-node kind cluster.
+Local values use one replica per platform service, with fixed gateway and ingest replica counts. Builds reserve 500m CPU and 512Mi memory. Collectors reserve 128Mi memory each; ClickHouse reserves 1Gi memory with a 2Gi limit. CPU requests otherwise follow the platform charts and Kubernetes components. Allocate enough Docker CPU and memory for the platform and shop; the installer does not shrink infrastructure requests to fit a CI runner.
 
 The control-plane chart creates the shared self-signed ClusterIssuer; the worker references it. `api.systemAdmins` lists `demo@example.test`, so its first sign-in becomes a system admin. The runner approves the device code through the API's `ApproveDeviceLogin` with an ID token from Dex's password grant.
 
@@ -64,11 +64,13 @@ Install [mise](https://mise.jdx.dev/) and start Docker. Ports 80, 8080, 15000, 1
 git clone https://github.com/team-loco/demo.git
 cd demo
 mise trust
-mise run setup
-mise run e2e -- --keep
+mise run setup -- --loco /path/to/core
+mise run up
+mise run deploy
+mise run verify
 ```
 
-This leaves the demo running. Use `mise run down` when you are finished. It removes the demo cluster, dependencies and their data, even when another checkout started them. To use a local core checkout, replace setup with `mise run setup -- --loco /path/to/core`.
+This builds Loco from your local Core checkout, including uncommitted changes, and leaves the demo running. Install the checkout's own pinned tools first with `mise install` from that checkout. After changing Core, run `mise run reload` and `mise run verify`. Use `mise run down` when you are finished. It removes the demo cluster, dependencies and their data, even when another checkout started them.
 
 | Task | What it does |
 | --- | --- |
@@ -159,7 +161,7 @@ Core applies new database migrations at startup. If your checkout changes a prev
 
 ## Versions
 
-[`versions.json`](versions.json) pins one Loco release, which names both the CLI binaries and the platform bundle Flux installs, plus Astronomy Shop 3.1.0, its chart 0.42.3 and the kind node image. `mise.toml`, `mise.lock` and `uv.lock` pin the tools and Python dependencies. Renovate opens a pull request when Loco publishes a release; the E2E run on that pull request is the compatibility check.
+[`versions.json`](versions.json) pins one Loco release, which names both the CLI binaries and the platform bundle Flux installs, plus Astronomy Shop 3.1.0, its chart 0.42.3 and the kind node image. `mise.toml`, `mise.lock` and `uv.lock` pin the tools and Python dependencies. Renovate opens a pull request when Loco publishes a release. This repository has no CI test or installation workflows; run validation and verification locally.
 
 ## Report a failure
 
@@ -167,7 +169,7 @@ Core applies new database migrations at startup. If your checkout changes a prev
 mise run report
 ```
 
-The runner files each failed check in [`team-loco/loco`](https://github.com/team-loco/loco/issues) with the Loco version and reproduction steps, and reuses an open issue with the same title. CI on `main` and manual runs reports automatically with `LOCO_ISSUES_TOKEN`, which needs Issues write access to `team-loco/loco`.
+The runner files each failed check in [`team-loco/loco`](https://github.com/team-loco/loco/issues) with the Loco version and reproduction steps, and reuses an open issue with the same title. Reporting is manual and requires GitHub Issues write access to `team-loco/loco`.
 
 ## Upstream attribution
 
