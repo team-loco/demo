@@ -2,3 +2,7 @@
 !images/
 !images/product-catalog/
 !images/product-catalog/**
+!images/astronomy-db/
+!images/astronomy-db/**
+!images/flagd-ui/
+!images/flagd-ui/**

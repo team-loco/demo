@@ -19,7 +19,7 @@ Astronomy Shop is a microservices application where users browse products, add i
 
 The runner sets `LOCO_TARGET_PLATFORM` in the generated control-plane values to match the kind nodes (`linux/arm64` on Apple Silicon, `linux/amd64` on x86). The tracked values remain portable between hosts.
 
-Local values use one replica per platform service, with fixed gateway and ingest replica counts. Builds reserve 500m CPU and 512Mi memory; collectors reserve 128Mi each. ClickHouse reserves 1Gi memory with a 2Gi limit. These settings leave scheduling room for the shop and its build on the single-node kind cluster.
+Local values use one replica per platform service, with fixed gateway and ingest replica counts. Builds reserve 500m CPU and 512Mi memory. Collectors reserve 128Mi memory each; ClickHouse reserves 1Gi memory with a 2Gi limit. CPU requests otherwise follow the platform charts and Kubernetes components. Allocate enough Docker CPU and memory for the platform and shop; the installer does not shrink infrastructure requests to fit a CI runner.
 
 The control-plane chart creates the shared self-signed ClusterIssuer; the worker references it. `api.systemAdmins` lists `demo@example.test`, so its first sign-in becomes a system admin. The runner approves the device code through the API's `ApproveDeviceLogin` with an ID token from Dex's password grant.
 
@@ -37,6 +37,25 @@ The S3 credentials are demo fixtures. The runner supplies them to the API, OpenB
 
 On the host, `*.localhost` resolves to `127.0.0.1`, where kind publishes the API, Dex and S3 ports. Inside the cluster, CoreDNS resolves those names to Kubernetes Services. The kind nodes also resolve the API and registry names for authenticated image pulls. The API, dashboard, registry and OTLP ingest share the control-plane Gateway.
 
+## Deploy to staging
+
+[`loco.staging.yaml`](loco.staging.yaml) runs the shop on the existing staging installation in `us-ca-1`, including PostgreSQL, Kafka, Valkey, flagd and the feature flag UI. It needs the repository checkout and the `loco` CLI, with no Kubernetes credentials, Helm installation or cluster setup:
+
+```sh
+loco login --host https://api.staging.loco.build --web-host https://staging.loco.build
+loco workspace create astronomy-shop --host https://api.staging.loco.build
+loco infra plan loco.staging.yaml --workspace astronomy-shop --env production --host https://api.staging.loco.build
+loco deploy --file loco.staging.yaml --workspace astronomy-shop --env production --host https://api.staging.loco.build --yes --wait
+```
+
+Create the workspace in the organization you want to use, or pass `--org` to the commands. Skip workspace creation when it already exists. `production` is the new workspace's default application environment within the staging installation; it does not target the production installation. To use another environment, create it in workspace settings and change `--env`.
+
+The storefront is <https://astronomy-shop.staging.onloco.app>. `/loadgen/` opens the traffic generator and `/feature/` opens the feature flag UI. The hostname must be unused in other workspaces; change `frontend-proxy.domains` if it is already assigned. Other services have private endpoints. The optional upstream Grafana, Jaeger, chatbot and documentation apps are not deployed.
+
+Loco builds product-catalog, PostgreSQL with the upstream seed SQL, and the feature flag UI with the upstream flags. The two flagd services poll that UI's private HTTP endpoint: `flagd` exposes gRPC on 8013 and `flagd-ofrep` exposes OFREP on 8016 for the load generator, because each Loco service exposes one application port. Services restart while their dependencies become ready. Loco injects the default SDK telemetry endpoint. The upstream proxy and image provider use staging's `workload-collector.loco-obs` collector explicitly. Currency, frontend, load-generator, payment, product-catalog and recommendation retain explicit gRPC endpoints because their SDKs or configuration select gRPC exporters.
+
+This is a disposable demo with public feature controls and fixture credentials. PostgreSQL, Kafka, Valkey and feature flag edits use temporary container storage and reset when their replicas are replaced. Kafka targets 16 MiB retention per partition and five-minute retention, with smaller internal logs; cleanup runs asynchronously. PostgreSQL uses a 32 MiB WAL target to fit Loco's container disk cap. These settings are not a durable database or message broker deployment.
+
 ## Run locally
 
 Install [mise](https://mise.jdx.dev/) and start Docker. Ports 80, 8080, 15000, 15556 and 19000 on `127.0.0.1` must be free. Then run:
@@ -45,13 +64,13 @@ Install [mise](https://mise.jdx.dev/) and start Docker. Ports 80, 8080, 15000, 1
 git clone https://github.com/team-loco/demo.git
 cd demo
 mise trust
-mise run setup
-mise run e2e -- --keep
+mise run setup -- --loco /path/to/core
+mise run up
+mise run deploy
+mise run verify
 ```
 
-This leaves the demo running. Use `mise run down` when you are finished. It removes the demo cluster, dependencies and their data, even when another checkout started them. To use a local core checkout, replace setup with `mise run setup -- --loco /path/to/core`.
-
-The current configuration targets Core main's collector names and environment-scoped resource settings. The pinned release predates those changes; select a Core checkout until a matching release is pinned. Setup still defaults to the pinned release.
+This builds Loco from your local Core checkout, including uncommitted changes, and leaves the demo running. Install the checkout's own pinned tools first with `mise install` from that checkout. After changing Core, run `mise run reload` and `mise run verify`. Use `mise run down` when you are finished. It removes the demo cluster, dependencies and their data, even when another checkout started them.
 
 | Task | What it does |
 | --- | --- |
@@ -142,7 +161,7 @@ Core applies new database migrations at startup. If your checkout changes a prev
 
 ## Versions
 
-[`versions.json`](versions.json) pins one Loco release, which names both the CLI binaries and the platform bundle Flux installs, plus Astronomy Shop 3.1.0, its chart 0.42.3 and the kind node image. `mise.toml`, `mise.lock` and `uv.lock` pin the tools and Python dependencies. Renovate opens a pull request when Loco publishes a release; the E2E run on that pull request is the compatibility check.
+[`versions.json`](versions.json) pins one Loco release, which names both the CLI binaries and the platform bundle Flux installs, plus Astronomy Shop 3.1.0, its chart 0.42.3 and the kind node image. `mise.toml`, `mise.lock` and `uv.lock` pin the tools and Python dependencies. Renovate opens a pull request when Loco publishes a release. This repository has no CI test or installation workflows; run validation and verification locally.
 
 ## Report a failure
 
@@ -150,7 +169,7 @@ Core applies new database migrations at startup. If your checkout changes a prev
 mise run report
 ```
 
-The runner files each failed check in [`team-loco/loco`](https://github.com/team-loco/loco/issues) with the Loco version and reproduction steps, and reuses an open issue with the same title. CI on `main` and manual runs reports automatically with `LOCO_ISSUES_TOKEN`, which needs Issues write access to `team-loco/loco`.
+The runner files each failed check in [`team-loco/loco`](https://github.com/team-loco/loco/issues) with the Loco version and reproduction steps, and reuses an open issue with the same title. Reporting is manual and requires GitHub Issues write access to `team-loco/loco`.
 
 ## Upstream attribution
 
