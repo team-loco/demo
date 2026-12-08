@@ -306,7 +306,7 @@ def record_source(source, version):
     (CACHE / "loco.json").write_text(json.dumps({"source": source, "version": version}) + "\n")
 
 
-MIGRATION_DIR = Path("api/migrations")
+MIGRATION_DIRS = (Path("api/migrations"), Path("internal/clickhouse/migrations"))
 
 
 def core_checkout():
@@ -315,14 +315,18 @@ def core_checkout():
 
 
 def migration_hashes(checkout, commit=None):
-    if commit:
-        paths = run(["git", "ls-tree", "-r", "--name-only", commit, "--", MIGRATION_DIR], cwd=checkout).splitlines()
-        files = {Path(path).name: run(["git", "show", f"{commit}:{path}"], cwd=checkout)
-                 for path in paths if Path(path).parent == MIGRATION_DIR and path.endswith(".sql")}
-    else:
-        files = {path.name: path.read_text() for path in (checkout / MIGRATION_DIR).glob("*.sql")}
-    if not files:
-        raise RuntimeError("No Loco API migrations found in " + str(checkout))
+    files = {}
+    for directory in MIGRATION_DIRS:
+        if commit:
+            paths = run(["git", "ls-tree", "-r", "--name-only", commit, "--", directory], cwd=checkout).splitlines()
+            migrations = {path: run(["git", "show", f"{commit}:{path}"], cwd=checkout)
+                          for path in paths if Path(path).parent == directory and path.endswith(".sql")}
+        else:
+            migrations = {str(path.relative_to(checkout)): path.read_text()
+                          for path in (checkout / directory).glob("*.sql")}
+        if not migrations:
+            raise RuntimeError("No Loco migrations found in " + str(checkout / directory))
+        files.update(migrations)
     return {name: hashlib.sha256(content.encode()).hexdigest() for name, content in files.items()}
 
 
@@ -872,13 +876,8 @@ def save_result(name, status, detail, started):
     return status == "PASS"
 
 
-def observability_rpc(method, request, token=None):
-    scoped = dict(request)
-    if method == "QueryLogs":
-        scoped["regions"] = [REGION]
-    elif method == "QueryMetrics":
-        scoped["region"] = REGION
-    return api("loco.observability.v1.ObservabilityService/" + method, scoped,
+def observability_rpc(method, scope, params, token=None):
+    return api("loco.observability.v1.ObservabilityService/" + method, {"scope": scope, "params": params},
                token=token or json.loads((STATE / "secrets.json").read_text())["telemetry"])
 
 
@@ -1045,7 +1044,8 @@ def check_logs():
     def observed():
         response = observability_rpc("QueryLogs", {
             "workspaceId": workspace_id(), "environmentId": identity()["environmentId"],
-            "resourceIds": [frontend], **time_range(), "pageSize": 20, "order": "LOG_ORDER_NEWEST_FIRST"})
+            "resourceIds": [frontend]}, {**time_range(), "query": "region:" + REGION,
+                                       "pageSize": 20, "order": "LOG_ORDER_NEWEST_FIRST"})
         entries = response.get("entries", [])
         if not entries:
             return False
@@ -1061,8 +1061,8 @@ def check_logs():
 def payment_counter():
     payment = resources()["payment"]
     response = observability_rpc("QueryMetrics", {
-        "workspaceId": workspace_id(), "resourceIds": [payment], "environmentId": identity()["environmentId"],
-        "metricName": "demo.payment.transactions", **time_range(), "intervalSeconds": 1, "aggregation": "max"})
+        "workspaceId": workspace_id(), "resourceIds": [payment], "environmentId": identity()["environmentId"]}, {
+        "region": REGION, "metricName": "demo.payment.transactions", **time_range(), "intervalSeconds": 1, "aggregation": "max"})
     series = response.get("series", [])
     if any(s["resourceId"] != payment for s in series):
         raise RuntimeError("QueryMetrics returned a resource outside the requested scope")
@@ -1133,7 +1133,7 @@ def check_traces():
     trace_id = json.loads((STATE / "order.json").read_text())["traceId"]
     scope = {"workspaceId": workspace_id(), "resourceIds": list(ids.values()), "environmentId": identity()["environmentId"]}
     def observed():
-        spans = observability_rpc("GetTrace", {"scope": scope, "traceId": trace_id}).get("spans", [])
+        spans = observability_rpc("GetTrace", scope, {"traceId": trace_id}).get("spans", [])
         if not connected_checkout_trace(spans, trace_id, ids):
             return False
         (OUT / "traces-api.json").write_text(json.dumps({"traceId": trace_id, "spans": spans}, indent=2) + "\n")
@@ -1148,14 +1148,14 @@ def check_observability_scope():
     })["workspaceId"]
     try:
         requests = {
-            "QueryLogs": {"workspaceId": other_workspace, **time_range(1)},
-            "QueryMetrics": {"workspaceId": other_workspace, **time_range(1), "metricName": "demo.payment.transactions",
-                             "intervalSeconds": 60, "aggregation": "max"},
-            "GetTrace": {"scope": {"workspaceId": other_workspace}, "traceId": secrets.token_hex(16)},
+            "QueryLogs": {**time_range(1), "query": "region:" + REGION},
+            "QueryMetrics": {**time_range(1), "metricName": "demo.payment.transactions",
+                             "intervalSeconds": 60, "aggregation": "max", "region": REGION},
+            "GetTrace": {"traceId": secrets.token_hex(16)},
         }
         for method, request in requests.items():
             try:
-                observability_rpc(method, request)
+                observability_rpc(method, {"workspaceId": other_workspace}, request)
             except RPCError as exc:
                 if exc.code != "permission_denied" or exc.status != 403:
                     raise RuntimeError(f"{method} did not enforce workspace authorization: {exc}") from exc
