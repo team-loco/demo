@@ -105,42 +105,50 @@ class InstallationTests(unittest.TestCase):
 
     def test_reload_rejects_edited_applied_migration_before_building(self):
         checkout = Path(self.temp.name) / "core"
-        migrations = checkout / demo.MIGRATION_DIR
-        migrations.mkdir(parents=True)
-        applied = migrations / "00001_initial.sql"
-        applied.write_text("CREATE TABLE session_tokens (id int);")
-        (self.state / "database-migrations.json").write_text(
-            json.dumps({"files": demo.migration_hashes(checkout)}))
+        for directory in demo.MIGRATION_DIRS:
+            migrations = checkout / directory
+            migrations.mkdir(parents=True)
+            (migrations / "00001_initial.sql").write_text("CREATE TABLE example (id int);")
+        baseline = demo.migration_hashes(checkout)
+        (self.state / "database-migrations.json").write_text(json.dumps({"files": baseline}))
         release = self.state / "gitops/releases/control-plane.yaml"
         release.parent.mkdir(parents=True)
         release.touch()
-        applied.write_text("CREATE TABLE session_tokens (id int, kind text);")
 
-        with patch.object(demo, "owns_infrastructure", return_value=True), \
-                patch.object(demo, "loco_source", return_value={"source": str(checkout)}), \
-                patch.object(demo, "kube", return_value="./all"), patch.object(demo, "prepare"), \
-                patch.object(demo, "platform_bundle") as build:
-            with self.assertRaisesRegex(RuntimeError, "00001_initial.sql.*mise run down"):
-                demo.reload()
-        build.assert_not_called()
+        for directory in demo.MIGRATION_DIRS:
+            with self.subTest(directory=directory):
+                applied = checkout / directory / "00001_initial.sql"
+                original = applied.read_text()
+                applied.write_text("CREATE TABLE example (id int, kind text);")
+                with patch.object(demo, "owns_infrastructure", return_value=True), \
+                        patch.object(demo, "loco_source", return_value={"source": str(checkout)}), \
+                        patch.object(demo, "kube", return_value="./all"), patch.object(demo, "prepare"), \
+                        patch.object(demo, "platform_bundle") as build:
+                    with self.assertRaisesRegex(RuntimeError, str(directory) + "/00001_initial.sql.*mise run down"):
+                        demo.reload()
+                build.assert_not_called()
+                applied.write_text(original)
 
     def test_reload_allows_new_migration_after_release_install(self):
         checkout = Path(self.temp.name) / "core"
-        migrations = checkout / demo.MIGRATION_DIR
-        migrations.mkdir(parents=True)
-        initial = migrations / "00001_initial.sql"
-        initial.write_text("CREATE TABLE session_tokens (id int);")
+        for directory in demo.MIGRATION_DIRS:
+            migrations = checkout / directory
+            migrations.mkdir(parents=True)
+            (migrations / "00001_initial.sql").write_text("CREATE TABLE example (id int);")
         demo.run(["git", "init", "--quiet"], cwd=checkout)
         demo.run(["git", "add", "."], cwd=checkout)
         demo.run(["git", "-c", "user.name=Test", "-c", "user.email=test@example.test",
-                  "commit", "--quiet", "-m", "Initial schema"], cwd=checkout)
+                  "commit", "--quiet", "-m", "test(schema): create initial tables"], cwd=checkout)
         commit = demo.run(["git", "rev-parse", "HEAD"], cwd=checkout).strip()
         (self.state / "database-migrations.json").write_text(json.dumps({"commit": commit}))
-        added = migrations / "00002_new.sql"
-        added.write_text("ALTER TABLE session_tokens ADD COLUMN kind text;")
+        expected = set(demo.migration_hashes(checkout))
+        for directory in demo.MIGRATION_DIRS:
+            added = checkout / directory / "00002_new.sql"
+            added.write_text("ALTER TABLE example ADD COLUMN kind text;")
+            expected.add(str(added.relative_to(checkout)))
 
         with patch.object(demo, "core_checkout", return_value=checkout):
-            self.assertEqual(set(demo.check_reload_migrations()), {initial.name, added.name})
+            self.assertEqual(set(demo.check_reload_migrations()), expected)
 
     def test_namespace_discovery_supports_release_and_environment_isolation(self):
         for name in ["loco-ws-shop", "loco-ws-production"]:
@@ -425,6 +433,75 @@ class InstallationTests(unittest.TestCase):
         self.assertNotEqual(*attempts)
         self.assertEqual(json.loads((self.state / "order.json").read_text())["orderId"], "verified-order")
         proc.return_value.terminate.assert_called_once()
+
+
+class ObservabilityTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.state = Path(self.temp.name)
+        for name in ["STATE", "OUT"]:
+            patcher = patch.object(demo, name, self.state)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.identity = {"workspaceId": "shop", "environmentId": "production", "orgId": "demo-org"}
+        self.ids = {name: name + "-id" for name in ["frontend", "checkout", "product-catalog", "payment", "shipping"]}
+        for name, data in [("identity", self.identity), ("resources", self.ids),
+                           ("secrets", {"telemetry": "fixture-token"}), ("order", {"traceId": "a" * 32})]:
+            (self.state / (name + ".json")).write_text(json.dumps(data))
+
+    def test_telemetry_checks_send_scoped_queries(self):
+        spans = [{"traceId": "a" * 32, "spanId": f"{index + 1:016x}", "parentSpanId": "0000000000000001",
+                  "workspaceId": "shop", "environmentId": "production", "resourceId": resource,
+                  "resourceAttributes": {"loco.region": demo.REGION}}
+                 for index, resource in enumerate(self.ids.values())]
+        responses = [{"entries": [{"resourceId": self.ids["frontend"]}]},
+                     {"series": [{"resourceId": self.ids["payment"], "points": [
+                         {"timestamp": "2026-12-08T00:00:00Z", "value": 3}]}]}, {"spans": spans}]
+        with patch.object(demo, "api", side_effect=responses) as api:
+            demo.check_logs()
+            self.assertEqual(demo.payment_counter()[0], 3)
+            demo.check_traces()
+        for call, method, names in zip(api.call_args_list, ["QueryLogs", "QueryMetrics", "GetTrace"],
+                                       [["frontend"], ["payment"], list(self.ids)]):
+            self.assertEqual(call.args[0], "loco.observability.v1.ObservabilityService/" + method)
+            request = call.args[1]
+            self.assertEqual(set(request), {"scope", "params"})
+            self.assertEqual(request["scope"], {"workspaceId": "shop", "environmentId": "production",
+                                                "resourceIds": [self.ids[name] for name in names]})
+            self.assertEqual(call.kwargs["token"], "fixture-token")
+        logs, metrics, trace = [call.args[1]["params"] for call in api.call_args_list]
+        self.assertEqual(logs["query"], "region:" + demo.REGION)
+        self.assertEqual(logs["pageSize"], 20)
+        self.assertEqual(logs["order"], "LOG_ORDER_NEWEST_FIRST")
+        self.assertEqual(metrics["region"], demo.REGION)
+        self.assertEqual(metrics["metricName"], "demo.payment.transactions")
+        self.assertEqual(metrics["aggregation"], "max")
+        self.assertEqual(trace, {"traceId": "a" * 32})
+        for params in [logs, metrics]:
+            self.assertLess(params["startTime"], params["endTime"])
+
+    def test_scope_probe_requires_permission_denied_and_cleans_up(self):
+        for code, status in [("permission_denied", 403), ("invalid_argument", 400)]:
+            with self.subTest(code=code):
+                def api(procedure, request, token=None):
+                    if procedure.endswith("/CreateWorkspace"):
+                        return {"workspaceId": "other"}
+                    if procedure.endswith("/DeleteWorkspace"):
+                        return {}
+                    self.assertEqual(request["scope"], {"workspaceId": "other"})
+                    self.assertEqual(set(request), {"scope", "params"})
+                    self.assertEqual(token, "fixture-token")
+                    raise demo.RPCError(procedure, status, {"code": code, "message": "fixture rejection"})
+                with patch.object(demo, "api", side_effect=api) as requests:
+                    if status == 403:
+                        demo.check_observability_scope()
+                        self.assertEqual(len(requests.call_args_list), 5)
+                    else:
+                        with self.assertRaisesRegex(RuntimeError, "did not enforce workspace authorization"):
+                            demo.check_observability_scope()
+                self.assertEqual(requests.call_args_list[-1].args,
+                                 ("loco.workspace.v1.WorkspaceService/DeleteWorkspace", {"workspaceId": "other"}))
 
 
 if __name__ == "__main__":
