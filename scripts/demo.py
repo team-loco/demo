@@ -256,8 +256,8 @@ def locoadm(*args, log, timeout=INSTALL_SECONDS):
 
 def build_binaries(checkout, version):
     for tool in ["loco", "locoadm"]:
-        run(["go", "-C", checkout / "cmd", "build", "-trimpath", "-ldflags", f"-s -w -X main.version=v{version}",
-             "-o", binary(tool), "./" + tool], env={"CGO_ENABLED": "0"}, timeout=INSTALL_SECONDS)
+        run(["mise", "exec", "--", "go", "build", "-trimpath", "-ldflags", f"-s -w -X main.version=v{version}",
+             "-o", binary(tool), "./" + tool], cwd=checkout / "cmd", env={"CGO_ENABLED": "0"}, timeout=INSTALL_SECONDS)
 
 
 def prepare_main():
