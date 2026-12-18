@@ -24,6 +24,21 @@ class InstallationTests(unittest.TestCase):
         self.patch.start()
         self.addCleanup(self.patch.stop)
 
+    def test_device_login_approves_the_displayed_code_once(self):
+        url = "http://console.loco-demo.localhost/cli/device"
+        for prompt in [
+            f"Open {url} and enter the code ABCD-EFGH",
+            f"Open {url}?code=ABCD-EFGH to approve this sign-in,\nor open {url} and enter the code ABCD-EFGH",
+        ]:
+            with self.subTest(prompt=prompt), patch.object(demo, "OUT", self.state), \
+                    patch.object(demo.subprocess, "Popen") as start, \
+                    patch.object(demo, "dex_id_token", return_value="id-token"), patch.object(demo, "rpc") as rpc:
+                start.return_value.stdout = io.StringIO(prompt + "\nWaiting for approval...\n")
+                start.return_value.returncode = 0
+                demo.login()
+                rpc.assert_called_once_with("loco.auth.v1.AuthService/ApproveDeviceLogin",
+                                            {"userCode": "ABCD-EFGH"}, "id-token")
+
     def test_gitops_publication_keeps_platform_sources_and_publishes_complete_revisions(self):
         import shutil
         import yaml
