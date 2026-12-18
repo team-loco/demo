@@ -480,7 +480,7 @@ def storage_client():
                         config=Config(s3={"addressing_style": "path"}, request_checksum_calculation="when_required"))
 
 
-DEVICE_CODE = re.compile(r"^Open \S+ and enter the code (\S+)$")
+DEVICE_CODE = re.compile(r"^(?:Open|or open) \S+ and enter the code (\S+)$")
 
 
 def dex_id_token():
