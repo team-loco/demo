@@ -21,6 +21,7 @@ metadata:
 spec:
   dependsOn:
   - name: loco-namespaces
+  - name: loco-infra
   - name: loco-postgres-operator
   interval: 5m
   path: ./clusters/local/config

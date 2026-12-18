@@ -58,10 +58,29 @@ class InstallationTests(unittest.TestCase):
                         nested = json.loads(platform["patches"][0]["patch"])[0]["value"]
                         self.assertEqual(json.loads(nested[0]["patch"]), [
                             {"op": "add", "path": "/spec/insecure", "value": True}])
+                parent_patches = resources["loco"]["spec"]["patches"]
+                api_layer = next(item for item in parent_patches
+                                 if item["target"].get("name") == "loco-control-plane")
+                api_patches = json.loads(api_layer["patch"])[0]["value"]
+                self.assertEqual([item["target"]["kind"] for item in api_patches],
+                                 ["OCIRepository", "HelmRelease"] if registry == demo.REGISTRY_ADDRESS
+                                 else ["HelmRelease"])
+                self.assertEqual(api_patches[-1]["target"]["name"], "loco-control-plane")
+                post_renderers = json.loads(api_patches[-1]["patch"])[0]["value"]
+                pod = yaml.safe_load(post_renderers[0]["kustomize"]["patches"][0]["patch"])["spec"]["template"]["spec"]
+                ca_volume = pod["volumes"][0]["secret"]
+                self.assertEqual(ca_volume["items"], [{"key": "tls.crt", "path": "ca.crt"}])
+                certs = list(yaml.safe_load_all((repo / "clusters/local/config/apps-ca.yaml").read_text()))
+                ca = next(item for item in certs if item["kind"] == "Certificate")
+                self.assertEqual(ca_volume["secretName"], ca["spec"]["secretName"])
+                worker_values = yaml.safe_load((repo / "clusters/local/values/loco-worker.yaml").read_text())
+                self.assertEqual(worker_values["certManager"]["issuer"]["name"], ca["metadata"]["name"])
                 config = resources["loco-cluster-config"]["spec"]
                 self.assertEqual(config["sourceRef"], {"kind": "Bucket", "name": "demo-config"})
                 self.assertIn(config["path"].removeprefix("./") + "/openbao-seal.yaml", uploads)
                 self.assertIn({"name": "loco-postgres-operator"}, config["dependsOn"])
+                self.assertIn({"name": "loco-infra"}, config["dependsOn"])
+                self.assertIn(config["path"].removeprefix("./") + "/apps-ca.yaml", uploads)
 
         with patch.object(demo, "tune_flux_dependency_retries"), \
                 patch.object(demo, "storage_client") as storage, patch.object(demo, "flux") as publish:

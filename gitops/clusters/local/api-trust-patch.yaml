@@ -1,0 +1,31 @@
+spec:
+  postRenderers:
+  - kustomize:
+      patches:
+      - target:
+          kind: Deployment
+          name: loco-control-plane-api
+        patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: loco-control-plane-api
+          spec:
+            template:
+              spec:
+                containers:
+                - name: api
+                  env:
+                  - name: SSL_CERT_DIR
+                    value: /etc/ssl/certs:/var/run/demo-apps-ca
+                  volumeMounts:
+                  - name: demo-apps-ca
+                    mountPath: /var/run/demo-apps-ca
+                    readOnly: true
+                volumes:
+                - name: demo-apps-ca
+                  secret:
+                    secretName: loco-demo-apps-ca
+                    items:
+                    - key: tls.crt
+                      path: ca.crt
