@@ -16,8 +16,8 @@ env:
 certManager:
   issuer:
     create: false
-    name: loco-demo-selfsigned
-    kind: ClusterIssuer
+    name: loco-demo-apps-ca
+    kind: Issuer
     email: demo@example.test
 metrics-server:
   enabled: true

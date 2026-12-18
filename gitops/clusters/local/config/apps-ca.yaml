@@ -1,0 +1,29 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: loco-demo-selfsigned
+  namespace: loco-system
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: loco-demo-apps-ca
+  namespace: loco-system
+spec:
+  isCA: true
+  commonName: Loco demo apps CA
+  secretName: loco-demo-apps-ca
+  issuerRef:
+    name: loco-demo-selfsigned
+    kind: Issuer
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: loco-demo-apps-ca
+  namespace: loco-system
+spec:
+  ca:
+    secretName: loco-demo-apps-ca

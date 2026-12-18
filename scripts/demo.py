@@ -547,7 +547,7 @@ def publish_gitops(bundle, entry):
     doc["spec"].update(url="oci://" + repository, ref={"digest": digest}, insecure=repository.startswith(REGISTRY_ADDRESS))
     write_yaml(source, doc)
     path = repo / "bases/all/loco.yaml"
-    docs = list(yaml.safe_load_all(path.read_text()))
+    docs = list(yaml.safe_load_all((GITOPS / "bases/all/loco.yaml").read_text()))
     revision = "revisions/" + uuid.uuid4().hex
     for doc in docs:
         if not doc:
@@ -557,11 +557,24 @@ def publish_gitops(bundle, entry):
         elif doc["metadata"]["name"] == "loco-cluster-config":
             doc["spec"]["sourceRef"] = {"kind": "Bucket", "name": "demo-config"}
             doc["spec"]["path"] = "./" + revision + "/clusters/local/config"
-        if doc["spec"]["sourceRef"]["kind"] == "OCIRepository" and repository.startswith(REGISTRY_ADDRESS):
-            source_patch = [{"target": {"kind": "OCIRepository"}, "patch": json.dumps([
-                {"op": "add", "path": "/spec/insecure", "value": True}])}]
-            doc["spec"]["patches"] = [{"target": {"kind": "Kustomization"}, "patch": json.dumps([
-                {"op": "add", "path": "/spec/patches", "value": source_patch}])}]
+        if doc["spec"]["sourceRef"]["kind"] != "OCIRepository":
+            continue
+        source_patches = []
+        if repository.startswith(REGISTRY_ADDRESS):
+            source_patches.append({"target": {"kind": "OCIRepository"}, "patch": json.dumps([
+                {"op": "add", "path": "/spec/insecure", "value": True}])})
+        patches = []
+        if source_patches:
+            patches.append({"target": {"kind": "Kustomization"}, "patch": json.dumps([
+                {"op": "add", "path": "/spec/patches", "value": source_patches}])})
+        if doc["metadata"]["name"] == "loco":
+            trust = yaml.safe_load((GITOPS / "clusters/local/api-trust-patch.yaml").read_text())
+            trust_patch = {"target": {"kind": "HelmRelease", "name": "loco-control-plane"}, "patch": json.dumps([
+                {"op": "add", "path": "/spec/postRenderers", "value": trust["spec"]["postRenderers"]}])}
+            patches.append({"target": {"kind": "Kustomization", "name": "loco-control-plane"}, "patch": json.dumps([
+                {"op": "add", "path": "/spec/patches", "value": [*source_patches, trust_patch]}])})
+        if patches:
+            doc["spec"]["patches"] = patches
     path.write_text(yaml.safe_dump_all([doc for doc in docs if doc], sort_keys=False))
     # Upload a complete immutable revision before making it visible to Flux.
     storage = storage_client()
@@ -713,6 +726,9 @@ def reload():
         bundle = platform_bundle()
         # The API can apply migrations even when Flux reports a timeout.
         (STATE / "database-migrations.json").write_text(json.dumps({"files": candidate}))
+        for path in ("clusters/local/config/apps-ca.yaml", "clusters/local/config/kustomization.yaml",
+                     "clusters/local/values/loco-worker.yaml"):
+            shutil.copyfile(GITOPS / path, STATE / "gitops" / path)
         publish_gitops(bundle, entry)
     with step("Verify the upgraded API with the demo login"):
         loco("whoami", "--host", API_URL, timeout=30)
