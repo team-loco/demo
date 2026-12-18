@@ -51,6 +51,12 @@ postgres:
     size: 2Gi
 clickhouse:
   clickhouse:
+    # Keep thread stacks and concurrent merge buffers within the local 2 GiB pod.
+    settings:
+      background_schedule_pool_size: 16
+      max_thread_pool_free_size: 16
+      merges_mutations_memory_usage_soft_limit: "268435456"
+      merge_tree/merge_max_block_size: 1024
     resources:
       requests:
         memory: 1Gi
